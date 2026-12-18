@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Getting started | GST Invoice Inbox{% endblock %}
+{% block content %}
+{% set staff = request.state.staff %}
+<h1>Getting started</h1>
+<p class="muted">Workflow guide for your CA firm workspace. Active extraction mode: <strong>{{ extraction_mode }}</strong>.</p>
+
+<section aria-labelledby="workflow-heading">
+  <h2 id="workflow-heading">Invoice processing workflow</h2>
+  <ol style="padding-left:1.35rem;line-height:1.7">
+    <li><strong>Upload</strong>: Select a client and financial year, then upload a PDF, PNG, or JPEG invoice (single or up to 5 files in a batch).</li>
+    <li><strong>Extract &amp; validate</strong>: The system reads text or runs OCR/LLM extraction and checks GSTIN checksums, state codes, tax splits, rounding, and duplicates.</li>
+    <li><strong>Review &amp; submit</strong>: Open side-by-side review to inspect the source file, fix missing/uncertain fields, recalculate totals, and save or submit for approval.</li>
+    <li><strong>Approve &amp; export</strong>: Managers or administrators approve valid invoices and download invoice CSV, monthly purchase register CSV, or Tally XML.</li>
+    <li><strong>Reconcile GSTR-2B</strong>: Import GST Portal GSTR-2B JSON under <em>Reconcile 2B</em> to compare books against portal records.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="roles-heading">
+  <h2 id="roles-heading">Your role &amp; access ({{ staff.role | capitalize }})</h2>
+  <ul>
+    <li><strong>Administrator</strong>: Manages clients, GSTINs, Tally ledgers, financial years, employees, roles, and approves/exports invoices.</li>
+    <li><strong>Manager / Reviewer</strong>: Uploads, reviews, returns, reopens, approves, reconciles, and exports for assigned clients.</li>
+    <li><strong>Employee / Accountant</strong>: Uploads, edits, revalidates, and submits invoices for approval for assigned clients.</li>
+    <li><strong>Viewer / Auditor</strong>: Read-only access to dashboards, invoices, purchase registers, and reconciliation reports for assigned clients.</li>
+  </ul>
+  <div class="actions">
+    <a href="{{ request.url_for('dashboard') }}" class="button-link">Go to Dashboard</a>
+    {% if staff.has_permission('invoices.upload') %}
+    <a href="{{ request.url_for('home') }}" class="button-link secondary">Upload an invoice</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

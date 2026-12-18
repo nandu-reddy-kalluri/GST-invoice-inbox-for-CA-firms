@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <!-- Contract for this application's accounting-mode purchase export. -->
+  <xs:simpleType name="flag"><xs:restriction base="xs:string">
+    <xs:enumeration value="Yes"/><xs:enumeration value="No"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="invoiceDate"><xs:restriction base="xs:string">
+    <xs:pattern value="[0-9]{8}"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="currency"><xs:restriction base="xs:decimal">
+    <xs:fractionDigits value="2"/>
+  </xs:restriction></xs:simpleType>
+  <xs:complexType name="ledger">
+    <xs:sequence>
+      <xs:element name="LEDGERNAME" type="xs:string"/>
+      <xs:element name="ISDEEMEDPOSITIVE" type="flag"/>
+      <xs:element name="ISPARTYLEDGER" type="flag"/>
+      <xs:element name="AMOUNT" type="currency"/>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="voucher">
+    <xs:sequence>
+      <xs:element name="DATE" type="invoiceDate"/>
+      <xs:element name="VOUCHERTYPENAME" type="xs:string" fixed="Purchase"/>
+      <xs:element name="PERSISTEDVIEW" type="xs:string" fixed="Accounting Voucher View"/>
+      <xs:element name="ISINVOICE" type="flag" fixed="No"/>
+      <xs:element name="PARTYLEDGERNAME" type="xs:string"/>
+      <xs:element name="PARTYGSTIN" type="xs:string"/>
+      <xs:element name="PLACEOFSUPPLY" type="xs:string"/>
+      <xs:element name="REFERENCE" type="xs:string"/>
+      <xs:element name="REFERENCEDATE" type="invoiceDate"/>
+      <xs:element name="LEDGERENTRIES.LIST" type="ledger" minOccurs="1" maxOccurs="6"/>
+    </xs:sequence>
+    <xs:attribute name="VCHTYPE" type="xs:string" use="required" fixed="Purchase"/>
+    <xs:attribute name="ACTION" type="xs:string" use="required" fixed="Create"/>
+    <xs:attribute name="OBJVIEW" type="xs:string" use="required" fixed="Accounting Voucher View"/>
+  </xs:complexType>
+  <xs:element name="ENVELOPE">
+    <xs:complexType><xs:sequence>
+      <xs:element name="HEADER">
+        <xs:complexType><xs:sequence>
+          <xs:element name="TALLYREQUEST" type="xs:string" fixed="Import Data"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="BODY">
+        <xs:complexType><xs:sequence>
+          <xs:element name="IMPORTDATA">
+            <xs:complexType><xs:sequence>
+              <xs:element name="REQUESTDESC">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="REPORTNAME" type="xs:string" fixed="Vouchers"/>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+              <xs:element name="REQUESTDATA">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="TALLYMESSAGE" minOccurs="0" maxOccurs="unbounded">
+                    <xs:complexType><xs:sequence>
+                      <xs:element name="VOUCHER" type="voucher"/>
+                    </xs:sequence></xs:complexType>
+                  </xs:element>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+</xs:schema>

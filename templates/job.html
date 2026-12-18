@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Batch job #{{ job.id }} | GST Invoice Inbox{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Batch job #{{ job.id }}</h1>
+    <p class="muted">{{ job.client_name }} · FY {{ job.year_label }} · Started by {{ job.actor }}</p>
+  </div>
+  <a href="{{ request.url_for('dashboard') }}?client_id={{ job.client_id }}&amp;year_id={{ job.year_id }}">Back to dashboard</a>
+</div>
+
+<section aria-labelledby="job-status-heading">
+  <h2 id="job-status-heading">Progress</h2>
+  <dl class="status-counts">
+    <div><dt>Status</dt><dd id="job-status" style="font-size:1.25rem">{{ job.status | replace('_', ' ') | capitalize }}</dd></div>
+    <div><dt>Total files</dt><dd>{{ job.total_files }}</dd></div>
+    <div><dt>Completed</dt><dd id="job-completed">{{ job.completed_files }}</dd></div>
+    <div><dt>Failed</dt><dd id="job-failed">{{ job.failed_files }}</dd></div>
+  </dl>
+</section>
+
+<section aria-labelledby="job-files-heading">
+  <h2 id="job-files-heading">Files</h2>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">File</th><th scope="col">Status</th><th scope="col">Result</th></tr></thead>
+    <tbody id="job-items-body">
+    {% for item in items %}
+      <tr>
+        <td class="filename">{{ item.filename }}</td>
+        <td><span class="{{ 'warn' if item.status == 'failed' else 'pass' }}">{{ item.status | capitalize }}</span></td>
+        <td>
+          {% if item.document_id %}
+          <a href="{{ request.url_for('review_invoice', document_id=item.document_id) }}">Review invoice #{{ item.document_id }}</a>
+          {% elif item.error_message %}
+          {{ item.error_message }}
+          {% else %}
+          Waiting...
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+{% if job.status in ('queued', 'running') %}
+<script>
+const pollUrl = "{{ request.url_for('job_status', job_id=job.id) }}";
+const timer = setInterval(async () => {
+  try {
+    const res = await fetch(pollUrl, { headers: { 'Accept': 'application/json' } });
+    if (!res.ok) return;
+    const data = await res.json();
+    document.getElementById('job-status').textContent = data.job.status.replace(/_/g, ' ');
+    document.getElementById('job-completed').textContent = data.job.completed_files;
+    document.getElementById('job-failed').textContent = data.job.failed_files;
+    if (data.job.status === 'completed' || data.job.status === 'completed_with_errors') {
+      clearInterval(timer);
+      window.location.reload();
+    }
+  } catch (_) {}
+}, 1500);
+</script>
+{% endif %}
+{% endblock %}

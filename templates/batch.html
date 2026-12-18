@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Batch upload results | GST Invoice Inbox{% endblock %}
+{% block content %}
+<h1>Batch upload results</h1>
+<section>
+  <ul class="issues">
+    {% for result in results %}
+      <li>
+        {% if result.error %}
+          <strong>{{ result.filename }}</strong> {{ result.error }}
+        {% else %}
+          <a href="{{ request.url_for('invoice_page', document_id=result.document_id) }}">{{ result.filename }}</a>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  <a href="{{ request.url_for('dashboard') }}?client_id={{ client_id }}&amp;year_id={{ year_id }}">View this inbox on the dashboard</a>
+</section>
+{% endblock %}

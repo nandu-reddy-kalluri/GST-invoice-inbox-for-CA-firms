@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>{% block title %}GST Invoice Inbox{% endblock %}</title>
+<style>
+:root{color-scheme:light;--bg:#f2f6f4;--surface:#ffffff;--surface-alt:#f7faf8;--ink:#122628;--muted:#52696c;--accent:#0f6b58;--accent-hover:#0b5647;--accent-soft:#e8f4f0;--rule:#dce6e1;--warn-bg:#fef6e6;--warn-ink:#7c4a03;--warn-rule:#f5deb3;--shadow:0 1px 2px rgba(18,38,40,.05),0 10px 28px rgba(18,38,40,.05)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top right,#e3efe9 0%,var(--bg) 48%);min-height:100vh;color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+header{background:#0f2426;color:#fff;border-bottom:1px solid rgba(255,255,255,.08);padding:.85rem max(1.25rem,calc((100% - 62rem)/2));box-shadow:0 2px 10px rgba(10,25,27,.12)}
+header a{color:inherit;text-decoration:none;font-weight:700;letter-spacing:-.01em}
+.brand{display:inline-flex;align-items:center;gap:.55rem;font-size:1.02rem}
+.brand-mark{display:inline-grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:.45rem;background:linear-gradient(135deg,#198771,#0f6b58);font-size:.8rem;font-weight:800;letter-spacing:.02em;color:#fff}
+main{max-width:62rem;margin:2.5rem auto 4rem;padding:0 1.25rem}
+h1,h2{line-height:1.2;margin-top:0;letter-spacing:-.02em}
+h1{font-size:clamp(1.65rem,4vw,2.2rem);margin-bottom:.5rem;overflow-wrap:anywhere}
+h2{font-size:1.2rem;margin-bottom:.9rem}
+section,form{background:var(--surface);border:1px solid var(--rule);border-radius:.9rem;padding:clamp(1.15rem,3.5vw,1.85rem);margin:1.25rem 0;box-shadow:var(--shadow)}
+fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem;border:0;padding:0;margin:0}
+label{display:block;font-size:.9rem;font-weight:600;color:var(--ink);margin-bottom:1rem}
+input,select{display:block;margin:.4rem 0 0;width:100%;padding:.62rem .78rem;border:1px solid #c2d1cb;border-radius:.5rem;background:#fff;color:inherit;font:inherit;transition:border-color .15s ease,box-shadow .15s ease}
+input:hover,select:hover{border-color:#93aba2}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,107,88,.14)}
+input[type="file"]{padding:.48rem .6rem;background:var(--surface-alt);border-style:dashed;cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.65rem 1.2rem;border:0;border-radius:.5rem;background:var(--accent);color:#fff;font:inherit;font-weight:650;cursor:pointer;transition:background-color .15s ease,transform .08s ease,box-shadow .15s ease}
+button:hover:not(:disabled){background:var(--accent-hover)}
+button:active:not(:disabled){transform:translateY(1px)}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #b47309;outline-offset:2px}
+p{margin:.35rem 0 1rem}.muted{color:var(--muted);font-size:.93rem}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-rule);padding:.65rem .9rem;border-radius:.5rem;font-weight:500}
+.pass{color:var(--accent);font-weight:650}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem;margin:0}
+dt{font-size:.85rem;color:var(--muted);font-weight:550}
+dd{margin:.2rem 0 0;font-weight:700;overflow-wrap:anywhere}
+.scroll{overflow:auto;border:1px solid var(--rule);border-radius:.65rem}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+thead th{background:var(--surface-alt);color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+td,th{text-align:left;padding:.7rem .85rem;border-bottom:1px solid var(--rule)}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
+tbody tr:hover{background:#f9fcfb}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-alt);padding:.85rem;border-radius:.5rem;border:1px solid var(--rule);font-size:.86rem}
+summary{cursor:pointer;font-weight:650}
+nav{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+nav ul{display:flex;gap:.35rem;flex-wrap:wrap;margin:0;padding:0;list-style:none}
+nav ul a{display:inline-block;padding:.35rem .75rem;border-radius:.45rem;font-weight:600;font-size:.92rem;color:#d6e6e3;transition:background-color .15s ease,color .15s ease}
+nav ul a:hover{background:rgba(255,255,255,.1);color:#fff;text-decoration:none}
+nav form{background:none;border:0;box-shadow:none;margin:0;padding:0}
+nav button{background:rgba(255,255,255,.12);color:#fff;padding:.35rem .8rem;font-size:.88rem;border:1px solid rgba(255,255,255,.16)}
+nav button:hover:not(:disabled){background:rgba(255,255,255,.2)}
+nav .account{align-items:center;display:flex;gap:.75rem;font-size:.9rem;color:#cde0dd}
+main.wide{max-width:92rem}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin-top:1rem}
+.secondary{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px #9ec2b6}
+.secondary:hover:not(:disabled){background:#d9ede6}
+button:disabled{opacity:.55;cursor:default}
+.status-counts>div,.status-card{background:var(--surface-alt);border:1px solid var(--rule);border-radius:.7rem;padding:.9rem 1.1rem;transition:border-color .15s ease,transform .12s ease,box-shadow .15s ease}
+.status-card{display:block;text-decoration:none;color:inherit}
+.status-card:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,107,88,.08);text-decoration:none}
+.status-card.active{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.status-counts dd{font-size:1.85rem;line-height:1.1;margin-top:.35rem;color:var(--ink)}
+.filter-compact{padding:1rem 1.25rem}
+.filter-compact fieldset{grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:.75rem}
+.filter-compact label{margin-bottom:0;font-size:.84rem}
+.dropzone{border:2px dashed #9ec2b6;border-radius:.75rem;background:var(--surface-alt);padding:1.15rem;text-align:center;transition:border-color .15s ease,background-color .15s ease;margin:.65rem 0}
+.dropzone.dragover{border-color:var(--accent);background:var(--accent-soft)}
+.file-preview-list{display:grid;gap:.5rem;margin:.75rem 0 0;text-align:left}
+.file-preview-item{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.55rem .75rem;border:1px solid var(--rule);border-radius:.5rem;background:#fff;font-size:.86rem}
+.file-preview-thumb{max-width:100%;max-height:11rem;border-radius:.45rem;border:1px solid var(--rule);margin-top:.6rem}
+.progress-track{height:.45rem;background:#dce6e1;border-radius:999px;overflow:hidden;margin:.55rem 0}
+.progress-fill{height:100%;width:65%;background:linear-gradient(90deg,var(--accent),#24a087);animation:indeterminate 1.4s infinite ease-in-out}
+@keyframes indeterminate{0%{transform:translateX(-100%)}100%{transform:translateX(160%)}}
+.preview-viewport{overflow:auto;max-height:70vh;border:1px solid var(--rule);border-radius:.6rem;background:var(--surface-alt);padding:.35rem}
+.preview-viewport img{transform-origin:top left;transition:width .15s ease}
+.zoom-controls{display:inline-flex;align-items:center;gap:.35rem;margin-left:auto}
+.zoom-controls button{padding:.28rem .6rem;font-size:.84rem}
+.field-group{border:1px solid var(--rule);border-radius:.65rem;padding:.85rem;margin-bottom:.9rem;background:var(--surface-alt)}
+.field-group legend{font-weight:700;font-size:.95rem;padding:0 .35rem;color:var(--ink)}
+.sticky-actions{position:sticky;bottom:.65rem;z-index:4;background:rgba(255,255,255,.96);backdrop-filter:blur(4px);border:1px solid var(--rule);border-radius:.65rem;padding:.7rem .85rem;box-shadow:0 6px 20px rgba(18,38,40,.1);margin-top:1rem}
+td .warn,td .pass{display:inline-block;padding:.2rem .6rem;border-radius:999px;font-size:.82rem;font-weight:650}
+td .pass{background:var(--accent-soft)}
+.review-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.15rem;align-items:start}
+.review-grid>section,.review-grid>form{margin-top:.4rem}
+.pdf-preview{display:block;width:100%;height:clamp(32rem,70vh,65rem);border:1px solid var(--rule);border-radius:.6rem;background:var(--surface-alt)}
+.image-preview{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:.6rem}
+.preview-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.6rem 0;color:var(--muted);font-size:.9rem}
+.preview-pagination .button-link{padding:.3rem .7rem}
+.source-panel details{margin-top:1rem}
+.review-fields,.line-editor{grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.7rem}
+.review-fields{margin-bottom:1.25rem}
+.review-fields legend,.line-editor legend{font-weight:700;font-size:1.05rem;margin-bottom:.65rem}
+.review-fields label,.line-editor label{margin:0}
+.field-uncertain{color:var(--warn-ink)}
+.field-uncertain input{border-color:#d99018;background:#fffaf0}
+.line-editor{border:1px solid var(--rule);border-radius:.65rem;padding:.85rem;margin-bottom:.85rem;background:var(--surface-alt)}
+.line-editor button{align-self:end}
+.issues{padding-left:1.35rem}
+.issues li{margin-bottom:.45rem}
+.auth-shell{max-width:27rem;margin:3.5rem auto 0}
+.auth-shell form{padding:1.75rem}
+.auth-shell button[type="submit"]{width:100%;margin-top:.35rem;padding:.75rem 1.2rem}
+[hidden]{display:none!important}
+@media(max-width:800px){.review-grid{grid-template-columns:1fr}}
+h3{line-height:1.25;margin:0 0 .8rem}
+.workspace-shell{min-height:100vh}
+.workspace-shell .sidebar{background:#102628;border:0;box-shadow:none;color:#f5fbf8;padding:1.5rem 1.05rem}
+.sidebar nav{align-items:stretch;flex-direction:column;gap:1.6rem;height:100%}
+.sidebar nav ul{display:grid;gap:.25rem}
+.sidebar nav li a{display:block;font-size:.95rem;padding:.62rem .8rem}
+.sidebar nav li a[aria-current="page"]{background:#21463e;color:#fff;box-shadow:inset 3px 0 #62c4a7}
+.sidebar .account{border-top:1px solid #34514e;margin-top:auto;padding:.9rem 0 0;justify-content:space-between;flex-wrap:wrap}
+.sidebar .account span{overflow-wrap:anywhere}
+.workspace-main{min-width:0}
+main:is(.wide,.standard){margin-top:1.8rem}
+.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.4rem}
+.page-heading p{margin-bottom:0}
+.button-link{display:inline-flex;align-items:center;justify-content:center;border-radius:.5rem;background:var(--accent);color:#fff;font-weight:650;padding:.62rem 1rem;text-decoration:none}
+.button-link:hover{background:var(--accent-hover)}
+.button-link.secondary{background:var(--accent-soft);color:var(--accent)}
+.button-link.secondary:hover{background:#d9ede6}
+.empty-state{padding:1rem;border:1px dashed #a8bdb4;background:var(--surface-alt);border-radius:.65rem;color:var(--muted)}
+.scroll:focus-visible,summary:focus-visible{outline:3px solid #b47309;outline-offset:2px}
+.scope-meta{display:flex;align-items:center;gap:.4rem .8rem;flex-wrap:wrap;margin:.5rem 0 0}
+.scope-meta>span{font-size:.85rem;border-radius:999px;padding:.18rem .65rem;background:var(--accent-soft);color:var(--accent-hover)}
+table .filename{max-width:24rem;overflow-wrap:anywhere}
+.tab-bar{display:flex;flex-wrap:wrap;gap:.45rem;margin:1.25rem 0 .25rem}
+.tab-bar button{background:var(--surface);color:var(--ink);border:1px solid var(--rule);padding:.55rem 1rem}
+.tab-bar button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.skip-link{position:fixed;top:.5rem;left:.5rem;z-index:10;transform:translateY(-160%);background:#fff;padding:.45rem .75rem;font-weight:700}
+.skip-link:focus{transform:translateY(0)}
+@media(min-width:1024px){
+  .workspace-shell{display:grid;grid-template-columns:14rem minmax(0,1fr)}
+  .workspace-shell .sidebar{position:sticky;top:0;height:100vh}
+  .sidebar .brand{align-items:flex-start}
+  .sidebar .brand-mark{flex:none}
+  .workspace-main main{padding-inline:clamp(1.5rem,4vw,3.2rem)}
+}
+@media(max-width:1023px){
+  .sidebar nav{height:auto;gap:.75rem}
+  .sidebar nav ul{display:flex;gap:.15rem}
+  .sidebar nav li a{font-size:.88rem;padding:.38rem .55rem}
+  .sidebar .account{padding-top:.55rem}
+}
+@media(max-width:520px){
+  main{padding-inline:.85rem}
+  fieldset,.review-fields,.line-editor{grid-template-columns:1fr}
+  .status-counts{grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr))}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+/* Keep long invoice identifiers, filenames and form controls inside their panels. */
+body{overflow-wrap:anywhere}
+main,.workspace-main,section,form,fieldset,label,.review-grid>*{min-width:0}
+input,select,button{max-width:100%}
+button,.button-link{white-space:normal;text-align:center}
+fieldset{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+.review-fields,.line-editor{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+.scroll{max-width:100%;overscroll-behavior-x:contain}
+.scroll td,.scroll th{overflow-wrap:anywhere;vertical-align:top}
+.scroll code{white-space:pre-wrap;overflow-wrap:anywhere}
+.workspace-shell .sidebar{overflow-y:auto}
+.page-heading>*{min-width:0}
+.review-grid>form,.review-grid>section{min-width:0}
+.review-editor .actions input{flex:1 1 14rem;min-width:0}
+.review-editor .actions button{flex:0 1 auto}
+.review-editor .issues{overflow-wrap:anywhere}
+.tab-bar [aria-selected="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+button[aria-pressed="true"]{background:var(--accent);color:#fff}
+@media(max-width:800px){
+  .review-grid{grid-template-columns:minmax(0,1fr)}
+  .pdf-preview{height:clamp(21rem,60vh,38rem)}
+  .workspace-shell .sidebar{padding:.85rem 1rem}
+  .sidebar nav{gap:.55rem}
+  .sidebar nav ul{gap:.2rem .35rem}
+  .sidebar .account{margin-top:0}
+}
+@media(max-width:520px){
+  main:is(.wide,.standard){margin-top:1.25rem;padding-inline:.85rem}
+  section,form{padding:1rem;margin:1rem 0}
+  .auth-shell{margin-top:1.5rem}
+  .auth-shell form{padding:1.1rem}
+  .page-heading{gap:.65rem}
+  .actions{gap:.5rem}
+  .actions>button,.actions>.button-link{max-width:100%}
+  .status-counts{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+{% set staff = request.state.staff %}
+{% set path = request.url.path %}
+<div{% if staff %} class="workspace-shell"{% endif %}>
+<header{% if staff %} class="sidebar"{% endif %}>
+  <nav aria-label="Main">
+    <a class="brand" href="{{ request.url_for('dashboard' if staff else 'home') }}"><span class="brand-mark" aria-hidden="true">GST</span><span>GST Invoice Inbox</span></a>
+    {% if staff %}
+    <ul>
+      <li><a href="{{ request.url_for('dashboard') }}"{% if path == '/dashboard' and not request.query_params.get('status') %} aria-current="page"{% endif %}>Dashboard</a></li>
+      <li><a href="{{ request.url_for('dashboard') }}#invoices-heading">Inbox</a></li>
+      {% if staff.has_permission('invoices.upload') %}<li><a href="{{ request.url_for('home') }}"{% if path in ('/', '/upload', '/upload/batch') %} aria-current="page"{% endif %}>Upload</a></li>{% endif %}
+      <li><a href="{{ request.url_for('dashboard') }}?status=review_needed"{% if path == '/dashboard' and request.query_params.get('status') == 'review_needed' %} aria-current="page"{% endif %}>Review Queue</a></li>
+      {% if staff.has_permission('reports.view') %}<li><a href="{{ request.url_for('reconcile_page') }}"{% if path.startswith('/reconcile') %} aria-current="page"{% endif %}>Reconciliation</a></li>{% endif %}
+      {% if staff.has_permission('reports.view') %}<li><a href="{{ request.url_for('export_file', report='register') }}"{% if path.startswith('/exports/register') %} aria-current="page"{% endif %}>Reports</a></li>{% endif %}
+      {% if staff.has_permission('staff.manage') %}<li><a href="{{ request.url_for('admin_page') }}"{% if path.startswith('/admin') %} aria-current="page"{% endif %}>Admin</a></li>{% endif %}
+      <li><a href="{{ request.url_for('profile_page') }}"{% if path == '/profile' %} aria-current="page"{% endif %}>Profile</a></li>
+      <li><a href="{{ request.url_for('help_page') }}"{% if path == '/help' %} aria-current="page"{% endif %}>Help</a></li>
+    </ul>
+    <div class="account">
+      <span>{{ staff.username }} ({{ staff.role }})</span>
+      <form action="{{ request.url_for('logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <button type="submit">Sign out</button>
+      </form>
+    </div>
+    {% endif %}
+  </nav>
+</header>
+<div class="workspace-main">
+  <main id="main-content" class="{% block main_class %}standard{% endblock %}" tabindex="-1">{% block content %}{% endblock %}</main>
+</div>
+</div>
+</body>
+</html>

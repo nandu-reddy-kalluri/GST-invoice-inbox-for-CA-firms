@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Admin | GST Invoice Inbox{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>Firm administration</h1>
+<p class="muted">Manage clients, GSTINs, per-client Tally ledger mappings, financial years, and staff access.</p>
+{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+{% if notice %}<p class="pass" role="status">{{ notice }}</p>{% endif %}
+
+<section aria-labelledby="metrics-heading">
+  <h2 id="metrics-heading">Organization overview</h2>
+  <dl class="status-counts">
+    <div><dt>Clients</dt><dd>{{ metrics.total_clients }}</dd></div>
+    <div><dt>Active staff</dt><dd>{{ metrics.active_staff }}</dd></div>
+    <div><dt>Total invoices</dt><dd>{{ metrics.total_invoices }}</dd></div>
+    <div><dt>Approved invoices</dt><dd>{{ metrics.approved_invoices }}</dd></div>
+    <div><dt>Extraction mode</dt><dd style="font-size:1.25rem">{{ metrics.extraction_mode }}</dd></div>
+  </dl>
+</section>
+
+<div class="tab-bar" role="tablist" aria-label="Administration sections" id="admin-tabs" hidden>
+  <button type="button" role="tab" id="tab-clients" aria-controls="clients-section" data-tab="clients-section" class="active">Clients &amp; Tally</button>
+  <button type="button" role="tab" id="tab-staff" aria-controls="staff-section" data-tab="staff-section">Employees &amp; Roles</button>
+  <button type="button" role="tab" id="tab-years" aria-controls="years-section" data-tab="years-section">Financial Years</button>
+  <button type="button" role="tab" id="tab-audit" aria-controls="audit-section" data-tab="audit-section">Audit Log</button>
+</div>
+
+<section id="clients-section" data-admin-panel aria-labelledby="tab-clients">
+  <h2 id="clients-heading">Clients and Tally ledger mappings</h2>
+  <p class="muted">Configure the buyer GSTIN for reconciliation. Use the ledger names configured in the client’s Tally company.</p>
+  {% for client in clients %}
+  <form action="{{ request.url_for('save_client') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="client_id" value="{{ client.id }}">
+    <h3>Client #{{ client.id }}: {{ client.name }}</h3>
+    <fieldset>
+      <label>Client name<input name="name" value="{{ client.name }}" required></label>
+      <label>Client GSTIN<input name="gstin" value="{{ client.gstin }}" maxlength="15" placeholder="27AABCS1429B1ZU"></label>
+      <label>Purchase ledger<input name="purchase_ledger" value="{{ client.ledgers.get('taxable', '') }}" placeholder="Purchase"></label>
+      <label>CGST ledger<input name="cgst_ledger" value="{{ client.ledgers.get('cgst', '') }}" placeholder="Input CGST"></label>
+      <label>SGST ledger<input name="sgst_ledger" value="{{ client.ledgers.get('sgst', '') }}" placeholder="Input SGST"></label>
+      <label>IGST ledger<input name="igst_ledger" value="{{ client.ledgers.get('igst', '') }}" placeholder="Input IGST"></label>
+      <label>Rounding ledger<input name="rounding_ledger" value="{{ client.ledgers.get('rounding', '') }}" placeholder="Round Off"></label>
+      <label>Supplier ledgers (JSON)<input name="suppliers_json" value="{{ client.suppliers_json }}" placeholder='{"27...":"Supplier Name"}'></label>
+    </fieldset>
+    <button type="submit">Save client #{{ client.id }}</button>
+  </form>
+  {% endfor %}
+
+  <form action="{{ request.url_for('save_client') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+    <h3>Add new client</h3>
+    <fieldset>
+      <label>Client name<input name="name" required></label>
+      <label>Client GSTIN<input name="gstin" maxlength="15" placeholder="27AABCS1429B1ZU"></label>
+      <label>Purchase ledger<input name="purchase_ledger" placeholder="Purchase"></label>
+      <label>CGST ledger<input name="cgst_ledger" placeholder="Input CGST"></label>
+      <label>SGST ledger<input name="sgst_ledger" placeholder="Input SGST"></label>
+      <label>IGST ledger<input name="igst_ledger" placeholder="Input IGST"></label>
+      <label>Rounding ledger<input name="rounding_ledger" placeholder="Round Off"></label>
+      <label>Supplier ledgers (JSON)<input name="suppliers_json" placeholder='{"27...":"Supplier Name"}'></label>
+    </fieldset>
+    <button type="submit">Create client</button>
+  </form>
+</section>
+
+<section id="years-section" data-admin-panel aria-labelledby="tab-years">
+  <h2 id="years-heading">Financial years</h2>
+  <p class="muted">Active years: {% for y in years %}<strong>{{ y.label }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <form action="{{ request.url_for('add_year') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+    <fieldset>
+      <label>New financial year<input name="label" placeholder="2027–28" maxlength="20" required></label>
+    </fieldset>
+    <button type="submit">Add financial year</button>
+  </form>
+</section>
+
+<section id="staff-section" data-admin-panel aria-labelledby="tab-staff">
+  <h2 id="staff-heading">Employee &amp; role management</h2>
+  <form action="{{ request.url_for('admin_page') }}" method="get">
+    <fieldset>
+      <label>Search employees<input type="search" name="staff_q" value="{{ staff_q }}" placeholder="Username, name, or email"></label>
+      <label>Role filter
+        <select name="staff_role">
+          <option value="">All roles</option>
+          {% for r in roles %}
+          <option value="{{ r }}"{% if staff_role == r %} selected{% endif %}>{{ role_labels[r] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Status filter
+        <select name="staff_status">
+          <option value="">All statuses</option>
+          <option value="active"{% if staff_status == 'active' %} selected{% endif %}>Active</option>
+          <option value="disabled"{% if staff_status == 'disabled' %} selected{% endif %}>Disabled</option>
+        </select>
+      </label>
+    </fieldset>
+    <div class="actions">
+      <button type="submit" class="secondary">Filter employees</button>
+      {% if staff_q or staff_role or staff_status %}<a href="{{ request.url_for('admin_page') }}">Clear</a>{% endif %}
+    </div>
+  </form>
+
+  {% for member in staff_list %}
+  <form action="{{ request.url_for('save_staff') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="username" value="{{ member.username }}">
+    <input type="hidden" name="staff_action" value="update">
+    <h3>{{ member.username }} · {{ role_labels.get(member.role, member.role) }}{% if not member.is_active %} (Disabled){% endif %}</h3>
+    <p class="muted">Last login: {{ member.last_login_at or 'Never' }}{% if member.must_change_password %} · Password change required on next login{% endif %}</p>
+    <fieldset>
+      <label>Full name<input name="full_name" value="{{ member.full_name }}" maxlength="120"></label>
+      <label>Email<input type="email" name="email" value="{{ member.email }}" maxlength="160"></label>
+      <label>New password (leave blank to keep)<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="256"></label>
+      <label>Role
+        <select name="role">
+          {% for r in roles %}
+          <option value="{{ r }}"{% if member.role == r %} selected{% endif %}>{{ role_labels[r] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Account status
+        <select name="is_active">
+          <option value="1"{% if member.is_active %} selected{% endif %}>Active</option>
+          <option value="0"{% if not member.is_active %} selected{% endif %}>Disabled</option>
+        </select>
+      </label>
+      <label>Require password change
+        <select name="must_change_password">
+          <option value="0"{% if not member.must_change_password %} selected{% endif %}>No</option>
+          <option value="1"{% if member.must_change_password %} selected{% endif %}>Yes (next login)</option>
+        </select>
+      </label>
+    </fieldset>
+    <div style="margin-bottom:1rem">
+      <strong>Assigned clients:</strong>
+      {% for client in clients %}
+      <label style="display:inline-flex;align-items:center;gap:.4rem;margin:0 1rem 0 0;font-weight:500">
+        <input type="checkbox" name="client_ids" value="{{ client.id }}"{% if client.id in member.client_ids %} checked{% endif %} style="width:auto;margin:0">
+        {{ client.name }}
+      </label>
+      {% endfor %}
+    </div>
+    <div class="actions">
+      <button type="submit">Update {{ member.username }}</button>
+    </div>
+  </form>
+  <form action="{{ request.url_for('revoke_sessions_route') }}" method="post" style="margin-top:-.75rem;padding:.75rem 1.25rem">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="staff_id" value="{{ member.id }}">
+    <button type="submit" class="secondary">Revoke active sessions for {{ member.username }}</button>
+  </form>
+  {% endfor %}
+
+  <form action="{{ request.url_for('save_staff') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="staff_action" value="create">
+    <h3>Add employee</h3>
+    <fieldset>
+      <label>Username<input name="username" minlength="3" maxlength="64" required></label>
+      <label>Full name<input name="full_name" maxlength="120"></label>
+      <label>Email<input type="email" name="email" maxlength="160"></label>
+      <label>Temporary password (12–256 chars)<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <label>Role
+        <select name="role">
+          {% for r in roles %}
+          <option value="{{ r }}"{% if r == 'employee' %} selected{% endif %}>{{ role_labels[r] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Require password change on first login
+        <select name="must_change_password">
+          <option value="1" selected>Yes</option>
+          <option value="0">No</option>
+        </select>
+      </label>
+    </fieldset>
+    <div style="margin-bottom:1rem">
+      <strong>Assign clients:</strong>
+      {% for client in clients %}
+      <label style="display:inline-flex;align-items:center;gap:.4rem;margin:0 1rem 0 0;font-weight:500">
+        <input type="checkbox" name="client_ids" value="{{ client.id }}" style="width:auto;margin:0">
+        {{ client.name }}
+      </label>
+      {% endfor %}
+    </div>
+    <button type="submit">Create employee account</button>
+  </form>
+</section>
+
+<section id="audit-section" data-admin-panel aria-labelledby="tab-audit">
+  <h2 id="admin-audit-heading">Admin audit log</h2>
+  <form action="{{ request.url_for('admin_page') }}" method="get" style="margin-bottom:1rem">
+    <fieldset>
+      <label>Search audit log<input type="search" name="audit_q" value="{{ audit_q }}" placeholder="Actor, event, or keyword"></label>
+    </fieldset>
+    <div class="actions">
+      <button type="submit" class="secondary">Search</button>
+      {% if audit_q %}<a href="{{ request.url_for('admin_page') }}">Clear</a>{% endif %}
+    </div>
+  </form>
+  {% if audit %}
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Admin</th><th scope="col">Event</th><th scope="col">Details</th></tr></thead>
+    <tbody>
+    {% for entry in audit %}
+      <tr>
+        <td>{{ entry.created_at }}</td>
+        <td>{{ entry.actor }}</td>
+        <td>{{ entry.event }}</td>
+        <td><code>{{ entry.details | tojson }}</code></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p>No administrative changes recorded yet.</p>
+  {% endif %}
+</section>
+<script>
+const adminTabs = document.getElementById('admin-tabs');
+const adminPanels = [...document.querySelectorAll('[data-admin-panel]')];
+if (adminTabs && adminPanels.length) {
+  adminTabs.hidden = false;
+  const selectTab = targetId => {
+    for (const btn of adminTabs.querySelectorAll('button[data-tab]')) {
+      const active = btn.dataset.tab === targetId;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.tabIndex = active ? 0 : -1;
+    }
+    for (const panel of adminPanels) {
+      panel.hidden = panel.id !== targetId;
+      panel.setAttribute('role', 'tabpanel');
+    }
+  };
+  adminTabs.addEventListener('click', event => {
+    const btn = event.target.closest('button[data-tab]');
+    if (btn) selectTab(btn.dataset.tab);
+  });
+  adminTabs.addEventListener('keydown', event => {
+    const tabs = [...adminTabs.querySelectorAll('button[data-tab]')];
+    const index = tabs.indexOf(document.activeElement);
+    if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+      (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    selectTab(tabs[next].dataset.tab);
+    tabs[next].focus();
+  });
+  const params = new URLSearchParams(window.location.search);
+  const saved = params.get('saved');
+  const initial = params.has('audit_q')
+    ? 'audit-section'
+    : (window.location.pathname.startsWith('/admin/staff') || saved === 'staff' || saved === 'revoked' || params.has('staff_q') || params.has('staff_role') || params.has('staff_status'))
+      ? 'staff-section'
+      : window.location.pathname.startsWith('/admin/years') || saved === 'year' ? 'years-section' : 'clients-section';
+  selectTab(initial);
+}
+</script>
+{% endblock %}

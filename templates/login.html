@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Staff sign in | GST Invoice Inbox{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <h1>Staff sign in</h1>
+  <p class="muted">Sign in to upload, review, and export client GST invoices.</p>
+  {% if message %}<p class="warn" role="alert">{{ message }}</p>{% endif %}
+  <form action="{{ request.url_for('login') }}" method="post" id="login-form">
+    <input type="hidden" name="csrf_token" value="{{ login_csrf }}">
+    <label>Username <input name="username" autocomplete="username" maxlength="64" required></label>
+    <label for="login-password">Password</label>
+      <div style="display:flex;gap:.45rem;align-items:center;margin:-.65rem 0 1rem">
+        <input type="password" id="login-password" name="password" autocomplete="current-password" maxlength="256" required style="margin:0">
+        <button type="button" class="secondary" id="toggle-pw" aria-label="Show password" style="width:auto;margin:0;padding:.6rem .85rem;white-space:nowrap">Show</button>
+      </div>
+    <button type="submit" id="login-submit">Sign in</button>
+    <p class="muted" style="margin:.9rem 0 0;font-size:.84rem">Forgot your password? Contact your firm administrator for a temporary password reset.</p>
+  </form>
+</div>
+<script>
+const pwInput = document.getElementById('login-password');
+const togglePw = document.getElementById('toggle-pw');
+if (pwInput && togglePw) {
+  togglePw.addEventListener('click', () => {
+    const show = pwInput.type === 'password';
+    pwInput.type = show ? 'text' : 'password';
+    togglePw.textContent = show ? 'Hide' : 'Show';
+    togglePw.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+}
+const loginForm = document.getElementById('login-form');
+const loginBtn = document.getElementById('login-submit');
+if (loginForm && loginBtn) {
+  loginForm.addEventListener('submit', () => {
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Signing in...';
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}GSTR-2B Reconciliation | GST Invoice Inbox{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<h1>GSTR-2B reconciliation</h1>
+<p class="muted">Import a GST Portal GSTR-2B JSON file for regular B2B purchases and reconcile it against approved purchase invoices.</p>
+{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+
+{% if request.state.staff.has_permission('reconcile.manage') %}
+<form action="{{ request.url_for('import_gstr2b') }}" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+  <fieldset>
+    <label>Client
+      <select name="client_id">
+        {% for client in clients %}
+        <option value="{{ client.id }}"{% if client.id == selected_client_id %} selected{% endif %}>{{ client.name }}{% if client.gstin %} ({{ client.gstin }}){% else %} (No GSTIN){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Financial year
+      <select name="year_id">
+        {% for year in years %}<option value="{{ year.id }}"{% if year.id == selected_year_id or (selected_year_id is none and loop.last) %} selected{% endif %}>{{ year.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Statement period (optional)
+      <input type="month" name="statement_period" value="{{ selected_period }}">
+    </label>
+  </fieldset>
+  <label>GSTR-2B JSON file
+    <input type="file" name="file" accept=".json,application/json" required>
+  </label>
+  <button type="submit">Import and reconcile GSTR-2B</button>
+</form>
+{% else %}
+<p class="muted">Your role has read-only access to reconciliation runs.</p>
+{% endif %}
+
+{% if active_run %}
+<section aria-labelledby="run-summary-heading">
+  <h2 id="run-summary-heading">Run #{{ active_run.id }} · {{ active_run.client_name }} ({{ active_run.client_gstin }}) · Period {{ active_run.statement_period }}</h2>
+  <p class="muted">FY {{ active_run.year_label }} · File: {{ active_run.source_filename }} · Imported by {{ active_run.imported_by }} at {{ active_run.imported_at }} UTC</p>
+  {% if duplicate_notice %}
+  <p class="warn" role="status">Note: this exact GSTR-2B file was already imported in an earlier run; this run is saved separately without altering approved invoices.</p>
+  {% endif %}
+  <dl class="status-counts">
+    <div><dt>Matched</dt><dd>{{ summary.get('matched', 0) }}</dd></div>
+    <div><dt>Amount/Tax Mismatch</dt><dd>{{ summary.get('mismatch', 0) }}</dd></div>
+    <div><dt>Missing in Books</dt><dd>{{ summary.get('missing_in_books', 0) }}</dd></div>
+    <div><dt>Missing in 2B</dt><dd>{{ summary.get('missing_in_2b', 0) }}</dd></div>
+    <div><dt>Manual Review</dt><dd>{{ summary.get('manual_review', 0) }}</dd></div>
+  </dl>
+  {% if request.state.staff.has_permission('exports.generate') %}
+  <div class="actions">
+    <a href="{{ request.url_for('export_reconciliation_csv', run_id=active_run.id) }}" class="button-link secondary">Download reconciliation CSV</a>
+  </div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="run-items-heading">
+  <h2 id="run-items-heading">Reconciliation results</h2>
+  {% if items %}
+  <div class="actions" style="margin:0 0 1rem" id="recon-filters" hidden>
+    <button type="button" class="secondary" data-outcome="all" aria-pressed="true">All ({{ items | length }})</button>
+    <button type="button" class="secondary" data-outcome="matched" aria-pressed="false">Matched ({{ summary.get('matched', 0) }})</button>
+    <button type="button" class="secondary" data-outcome="mismatch" aria-pressed="false">Mismatch ({{ summary.get('mismatch', 0) }})</button>
+    <button type="button" class="secondary" data-outcome="missing_in_books" aria-pressed="false">Missing in Books ({{ summary.get('missing_in_books', 0) }})</button>
+    <button type="button" class="secondary" data-outcome="missing_in_2b" aria-pressed="false">Missing in 2B ({{ summary.get('missing_in_2b', 0) }})</button>
+    <button type="button" class="secondary" data-outcome="manual_review" aria-pressed="false">Manual Review ({{ summary.get('manual_review', 0) }})</button>
+  </div>
+  <p id="recon-empty" class="empty-state" role="status" hidden>No results match this outcome.</p>
+  <div class="scroll"><table id="recon-table">
+    <thead>
+      <tr>
+        <th scope="col">Outcome</th>
+        <th scope="col">Supplier GSTIN</th>
+        <th scope="col">Invoice</th>
+        <th scope="col">Date</th>
+        <th scope="col">Books (Taxable / CGST / SGST / IGST)</th>
+        <th scope="col">Portal 2B (Taxable / CGST / SGST / IGST)</th>
+        <th scope="col">Diff (Books − 2B)</th>
+        <th scope="col">Notes</th>
+        <th scope="col">Resolution</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for item in items %}
+      <tr data-outcome="{{ item.outcome }}">
+        <td><span class="{{ 'pass' if item.outcome == 'matched' else 'warn' }}">{{ outcome_labels.get(item.outcome, item.outcome) }}</span></td>
+        <td>{{ item.supplier_gstin }}</td>
+        <td>
+          {% if item.document_id %}
+          <a href="{{ request.url_for('review_invoice', document_id=item.document_id) }}">{{ item.invoice_number }}</a>
+          {% else %}
+          {{ item.invoice_number }}
+          {% endif %}
+        </td>
+        <td>{{ item.invoice_date }}</td>
+        <td>{% if item.book_taxable is not none %}{{ item.book_taxable }} / {{ item.book_cgst }} / {{ item.book_sgst }} / {{ item.book_igst }}{% else %}—{% endif %}</td>
+        <td>{% if item.portal_taxable is not none %}{{ item.portal_taxable }} / {{ item.portal_cgst }} / {{ item.portal_sgst }} / {{ item.portal_igst }}{% else %}—{% endif %}</td>
+        <td>{% if item.diff_taxable is not none %}{{ item.diff_taxable }} / {{ item.diff_cgst }} / {{ item.diff_sgst }} / {{ item.diff_igst }}{% else %}—{% endif %}</td>
+        <td>{{ item.notes }}</td>
+        <td>
+          {% if item.outcome != 'matched' %}
+          <div style="font-size:.82rem;margin-bottom:.35rem"><strong>{{ item.resolution_status | capitalize }}</strong>{% if item.resolved_by %} · {{ item.resolved_by }}{% endif %}{% if item.resolution_note %}<br>{{ item.resolution_note }}{% endif %}</div>
+          {% if request.state.staff.has_permission('reconcile.manage') %}
+          <form action="{{ request.url_for('resolve_item', run_id=active_run.id, item_id=item.id) }}" method="post" style="margin:0;padding:.45rem;border-radius:.45rem;box-shadow:none">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+            <select name="resolution_status" style="padding:.3rem;font-size:.82rem;margin:0 0 .3rem">
+              {% for st in resolution_statuses %}<option value="{{ st }}"{% if item.resolution_status == st %} selected{% endif %}>{{ st | capitalize }}</option>{% endfor %}
+            </select>
+            <input name="resolution_note" value="{{ item.resolution_note }}" placeholder="Resolution note..." style="padding:.3rem;font-size:.82rem;margin:0 0 .3rem">
+            <button type="submit" class="secondary" style="padding:.25rem .6rem;font-size:.8rem">Save</button>
+          </form>
+          {% endif %}
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p>No B2B or approved book records found for this period.</p>
+  {% endif %}
+</section>
+<script>
+const reconFilters = document.getElementById('recon-filters');
+const reconTable = document.getElementById('recon-table');
+if (reconFilters && reconTable) {
+  reconFilters.hidden = false;
+  reconFilters.addEventListener('click', event => {
+    const btn = event.target.closest('button[data-outcome]');
+    if (!btn) return;
+    const chosen = btn.dataset.outcome;
+    for (const filter of reconFilters.querySelectorAll('button[data-outcome]')) {
+      filter.setAttribute('aria-pressed', filter === btn ? 'true' : 'false');
+    }
+    let visible = 0;
+    for (const row of reconTable.querySelectorAll('tbody tr')) {
+      row.hidden = chosen !== 'all' && row.dataset.outcome !== chosen;
+      if (!row.hidden) visible++;
+    }
+    document.getElementById('recon-empty').hidden = visible > 0;
+  });
+}
+</script>
+{% endif %}
+
+<section aria-labelledby="recent-runs-heading">
+  <h2 id="recent-runs-heading">Recent reconciliation runs</h2>
+  {% if runs %}
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Run</th><th scope="col">Client</th><th scope="col">FY</th><th scope="col">Period</th><th scope="col">File</th><th scope="col">Imported by</th><th scope="col">Time (UTC)</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr>
+        <td><a href="{{ request.url_for('reconcile_page') }}?run_id={{ r.id }}">#{{ r.id }}</a></td>
+        <td>{{ r.client_name }}</td>
+        <td>{{ r.year_label }}</td>
+        <td>{{ r.statement_period }}</td>
+        <td>{{ r.source_filename }}</td>
+        <td>{{ r.imported_by }}</td>
+        <td>{{ r.imported_at }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p>No reconciliation runs imported yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

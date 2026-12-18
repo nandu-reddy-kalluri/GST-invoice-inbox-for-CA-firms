@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Invoice dashboard | GST Invoice Inbox{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+{% set statuses = {'review_needed': 'Review needed', 'returned': 'Returned', 'pending_approval': 'Pending approval', 'ready': 'Ready for approval', 'approved': 'Approved'} %}
+<div class="page-heading">
+  <div>
+    <h1>Invoice dashboard</h1>
+    <p class="muted">Track uploads, review flagged invoices, and export approved purchases.</p>
+  </div>
+  {% if request.state.staff.has_permission('invoices.upload') %}<a class="button-link" href="{{ request.url_for('home') }}">Upload invoices</a>{% endif %}
+</div>
+{% if export_error %}<p class="warn" role="alert">{{ export_error }}</p>{% endif %}
+{% if counts.get('returned', 0) or counts.get('review_needed', 0) or (counts.get('pending_approval', 0) and request.state.staff.has_permission('invoices.approve')) %}
+<p class="warn" role="status">
+  Attention:
+  {% if counts.get('review_needed', 0) %}<strong>{{ counts.get('review_needed', 0) }}</strong> needing review/extraction fix{% endif %}
+  {% if counts.get('returned', 0) %}{% if counts.get('review_needed', 0) %} · {% endif %}<strong>{{ counts.get('returned', 0) }}</strong> returned for correction{% endif %}
+  {% if counts.get('pending_approval', 0) and request.state.staff.has_permission('invoices.approve') %}{% if counts.get('review_needed', 0) or counts.get('returned', 0) %} · {% endif %}<strong>{{ counts.get('pending_approval', 0) }}</strong> awaiting your approval{% endif %}.
+</p>
+{% endif %}
+<form id="dashboard-filters" class="filter-compact" action="{{ request.url_for('dashboard') }}" method="get">
+  <fieldset>
+    <label>Client
+      <select name="client_id" onchange="this.form.submit()">{% for client in clients %}<option value="{{ client.id }}"{% if client.id == client_id %} selected{% endif %}>{{ client.name }}</option>{% endfor %}</select>
+    </label>
+    <label>Financial year
+      <select name="year_id" onchange="this.form.submit()">{% for year in years %}<option value="{{ year.id }}"{% if year.id == year_id %} selected{% endif %}>{{ year.label }}</option>{% endfor %}</select>
+    </label>
+    <label>Search invoice or filename
+      <input name="q" type="search" value="{{ q | default('', true) }}" maxlength="120" placeholder="Invoice number or filename">
+    </label>
+    <label>Status
+      <select name="status" onchange="this.form.submit()">
+        <option value="">All statuses</option>
+        {% for key, label in statuses.items() %}
+        <option value="{{ key }}"{% if key == status_filter %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Export month (optional)
+      <input type="month" name="month" value="{{ month | default('', true) }}">
+    </label>
+  </fieldset>
+  <div class="actions">
+    <button type="submit">Apply filters</button>
+    {% if q or status_filter or month %}
+    <a href="{{ request.url_for('dashboard') }}?client_id={{ client_id }}&amp;year_id={{ year_id }}">Clear filters</a>
+    {% endif %}
+  </div>
+</form>
+<section aria-labelledby="status-heading">
+  <h2 id="status-heading">Processing status</h2>
+  <p class="muted">Totals for the selected client and financial year.</p>
+  <dl class="status-counts">
+    {% for key, text in statuses.items() %}
+    <a class="status-card{% if status_filter == key %} active{% endif %}" href="{{ request.url_for('dashboard') }}?client_id={{ client_id }}&amp;year_id={{ year_id }}&amp;status={{ key }}">
+      <dt>{{ text }}</dt><dd>{{ counts.get(key, 0) }}</dd>
+    </a>
+    {% endfor %}
+    <a class="status-card" href="{{ request.url_for('dashboard') }}?client_id={{ client_id }}&amp;year_id={{ year_id }}#invoices-heading">
+      <dt>Failed uploads</dt><dd>{{ failed_uploads }}</dd>
+    </a>
+  </dl>
+  {% if monthly_totals %}
+  <h3 style="margin-top:1.1rem;font-size:.98rem">Monthly approved totals (INR)</h3>
+  <div class="scroll" tabindex="0" role="region" aria-label="Monthly approved totals"><table>
+    <thead><tr><th scope="col">Month</th><th scope="col">Approved</th><th scope="col">Taxable</th><th scope="col">CGST</th><th scope="col">SGST</th><th scope="col">IGST</th><th scope="col">Grand total</th></tr></thead>
+    <tbody>
+    {% for row in monthly_totals %}
+    <tr><td>{{ row.month }}</td><td>{{ row.count }}</td><td>₹{{ "{:,.2f}".format(row.totals['taxable']) }}</td><td>₹{{ "{:,.2f}".format(row.totals['cgst']) }}</td><td>₹{{ "{:,.2f}".format(row.totals['sgst']) }}</td><td>₹{{ "{:,.2f}".format(row.totals['igst']) }}</td><td><strong>₹{{ "{:,.2f}".format(row.totals['grand_total']) }}</strong></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="muted" style="margin-top:.85rem;margin-bottom:0">No approved invoices yet for this client and financial year. Approve a ready invoice to populate monthly totals.</p>
+  {% endif %}
+</section>
+<section aria-labelledby="invoices-heading">
+  <h2 id="invoices-heading">Invoices</h2>
+  {% if q or status_filter %}<p class="muted">{{ filtered_documents_count }} matching invoices.</p>{% endif %}
+  {% if documents %}
+  <div class="scroll" tabindex="0" role="region" aria-label="Invoice list"><table>
+    <thead><tr><th scope="col">Invoice</th><th scope="col">Source file</th><th scope="col">Invoice date</th><th scope="col">Status</th><th scope="col">Uploaded (UTC)</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+    {% for document in documents %}
+    <tr>
+      <th scope="row"><a href="{{ request.url_for('review_invoice', document_id=document.id) }}">{{ document.invoice_number or ('Upload #' ~ document.id) }}</a></th>
+      <td class="filename">{{ document.filename }}</td><td>{{ document.invoice_date or '—' }}</td>
+      <td><span class="{{ 'warn' if document.status in ('review_needed', 'returned') else 'pass' }}">{{ statuses[document.status] }}</span></td>
+      <td>{{ document.uploaded_at }}</td>
+      <td><a href="{{ request.url_for('review_invoice', document_id=document.id) }}" class="button-link secondary" style="padding:.3rem .65rem;font-size:.82rem">{{ 'Review' if request.state.staff.has_permission('invoices.edit') else 'View' }}</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {% if q or status_filter %}
+  <p class="empty-state">No invoices match the current filters. Try another search or status.</p>
+  {% else %}
+  <p class="empty-state">There are no uploads for this client and financial year.{% if request.state.staff.has_permission('invoices.upload') %} <a href="{{ request.url_for('home') }}">Upload an invoice</a> to get started.{% endif %}</p>
+  {% endif %}
+  {% endif %}
+</section>
+<section aria-labelledby="exports-heading">
+  <h2 id="exports-heading">Approved invoice exports</h2>
+  <p>Exports contain approved invoices for the selected client, financial year, and optional month.</p>
+  <div class="actions">
+    {% if request.state.staff.has_permission('exports.generate') %}
+    <button form="dashboard-filters" formaction="{{ request.url_for('export_file', report='csv') }}" type="submit" class="secondary">Download invoice CSV</button>
+    <button form="dashboard-filters" formaction="{{ request.url_for('export_file', report='tally') }}" type="submit" class="secondary">Download Tally XML</button>
+    {% endif %}
+    <button form="dashboard-filters" formaction="{{ request.url_for('export_file', report='register') }}" type="submit" class="secondary">View purchase register</button>
+    {% if request.state.staff.has_permission('exports.generate') %}
+    <button form="dashboard-filters" formaction="{{ request.url_for('export_file', report='register-csv') }}" type="submit" class="secondary">Download register CSV</button>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

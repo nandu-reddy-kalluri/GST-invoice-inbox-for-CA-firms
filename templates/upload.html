@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% macro upload_scope() %}
+  <fieldset>
+    <label>Client
+      <select name="client_id">{% for client in clients %}<option value="{{ client.id }}"{% if client.id == selected_client_id %} selected{% endif %}>{{ client.name }}</option>{% endfor %}</select>
+    </label>
+    <label>Financial year
+      <select name="year_id">{% for year in years %}<option value="{{ year.id }}"{% if year.id == selected_year_id or (selected_year_id is none and loop.last) %} selected{% endif %}>{{ year.label }}</option>{% endfor %}</select>
+    </label>
+  </fieldset>
+{% endmacro %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Upload an invoice</h1>
+    <p class="muted">Upload a PDF or photo invoice to extract its fields and open the review screen.</p>
+    <div class="scope-meta"><span>Extraction mode: {{ extraction_mode | replace('_', ' ') }}{% if model_name %} · {{ model_name }}{% endif %}</span></div>
+  </div>
+  <a href="{{ request.url_for('dashboard') }}">View dashboard</a>
+</div>
+{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+<form action="{{ request.url_for('upload') }}" method="post" enctype="multipart/form-data" data-upload-form>
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+  {{ upload_scope() }}
+  <div class="dropzone" data-dropzone>
+    <label style="margin-bottom:.35rem">Drop a PDF, PNG, or JPEG here, or browse
+      <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" aria-describedby="formats" required>
+    </label>
+    <p class="muted" id="formats" style="margin-bottom:0">PDF, PNG, or JPEG. Up to 10 MiB per file and 10 pages per PDF.</p>
+    <div class="file-preview-list" data-file-preview></div>
+  </div>
+  <div class="actions"><button type="submit">Read and validate invoice</button></div>
+  <div class="progress-track" data-upload-progress hidden><div class="progress-fill"></div></div>
+  <p data-upload-message role="status" aria-live="polite" hidden></p>
+</form>
+<section>
+  <details>
+    <summary>Upload several invoices</summary>
+    <p class="muted">Choose this option when all files belong to the same client and financial year.</p>
+    <form action="{{ request.url_for('upload_batch') }}" method="post" enctype="multipart/form-data" data-upload-form>
+      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+      {{ upload_scope() }}
+      <div class="dropzone" data-dropzone>
+        <label style="margin-bottom:.35rem">Drop up to five invoice files here, or browse
+          <input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg"
+            aria-describedby="batch-formats" required>
+        </label>
+        <p class="muted" id="batch-formats" style="margin-bottom:0">Select up to five PDF, PNG, or JPEG files for the same client and year. Each file can be up to 10 MiB.</p>
+        <div class="file-preview-list" data-file-preview></div>
+      </div>
+      <div class="actions">
+        <button type="submit">Read and validate batch</button>
+        <button type="submit" formaction="{{ request.url_for('upload_batch_async') }}" class="secondary">Run as background job</button>
+      </div>
+      <div class="progress-track" data-upload-progress hidden><div class="progress-fill"></div></div>
+      <p data-upload-message role="status" aria-live="polite" hidden></p>
+    </form>
+  </details>
+</section>
+<script>
+const formatSize = bytes => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+for (const form of document.querySelectorAll('[data-upload-form]')) {
+  const input = form.querySelector('input[type="file"]');
+  const dropzone = form.querySelector('[data-dropzone]');
+  const preview = form.querySelector('[data-file-preview]');
+  const button = form.querySelector('button[type="submit"]');
+  const message = form.querySelector('[data-upload-message]');
+  const progress = form.querySelector('[data-upload-progress]');
+  const label = button.textContent;
+  const renderPreview = () => {
+    preview.replaceChildren();
+    for (const file of input.files) {
+      const row = document.createElement('div');
+      row.className = 'file-preview-item';
+      const name = document.createElement('span');
+      name.textContent = file.name;
+      const size = document.createElement('span');
+      size.className = 'muted';
+      size.textContent = formatSize(file.size);
+      row.append(name, size);
+      preview.append(row);
+      if (file.type.startsWith('image/') && input.files.length === 1) {
+        const img = document.createElement('img');
+        img.className = 'file-preview-thumb';
+        img.alt = 'Selected invoice preview';
+        img.src = URL.createObjectURL(file);
+        preview.append(img);
+      }
+    }
+  };
+  input.addEventListener('change', renderPreview);
+  if (dropzone) {
+    for (const ev of ['dragenter', 'dragover']) {
+      dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    }
+    for (const ev of ['dragleave', 'drop']) {
+      dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('dragover'); });
+    }
+    dropzone.addEventListener('drop', e => {
+      if (e.dataTransfer?.files?.length) {
+        input.files = e.dataTransfer.files;
+        renderPreview();
+      }
+    });
+  }
+  form.addEventListener('submit', event => {
+    const files = [...input.files];
+    const error = files.length > 5 ? 'Select no more than five files.' :
+      files.some(file => file.size > 10 * 1024 * 1024) ? 'Each file must be 10 MiB or smaller.' : '';
+    message.hidden = false;
+    if (error) {
+      event.preventDefault();
+      if (progress) progress.hidden = true;
+      message.className = 'warn';
+      message.textContent = error;
+      return;
+    }
+    if (progress) progress.hidden = false;
+    message.className = 'muted';
+    message.textContent = 'Reading and validating your invoice files. This may take a moment.';
+    button.disabled = true;
+    button.textContent = 'Processing...';
+  });
+  window.addEventListener('pageshow', () => {
+    button.disabled = false;
+    button.textContent = label;
+    message.hidden = true;
+    if (progress) progress.hidden = true;
+  });
+}
+</script>
+{% endblock %}

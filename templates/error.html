@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Error {{ status_code }} | GST Invoice Inbox{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <h1>Error {{ status_code }}</h1>
+  <p class="warn" role="alert">{{ detail }}</p>
+  <div class="actions">
+    <a href="{{ request.url_for('dashboard') }}" class="button-link">Back to dashboard</a>
+    {% if request.state.staff and request.state.staff.has_permission('invoices.upload') %}
+    <a href="{{ request.url_for('home') }}" class="button-link secondary">Upload invoice</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

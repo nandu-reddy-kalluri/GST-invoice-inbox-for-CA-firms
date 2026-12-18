@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Purchase register | GST Invoice Inbox{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+{% set scope = '?client_id=' ~ client_id ~ '&year_id=' ~ year_id ~ ('&month=' ~ month if month else '') %}
+{% set amounts = {'taxable': 'Taxable value', 'cgst': 'CGST', 'sgst': 'SGST', 'igst': 'IGST', 'rounding': 'Rounding', 'grand_total': 'Grand total'} %}
+<a href="{{ request.url_for('dashboard') }}{{ scope }}">Back to dashboard</a>
+<h1>Monthly purchase register</h1>
+<p class="muted">{{ client }} · FY {{ year }} · {{ month or 'All invoice months' }}</p>
+{% if request.state.staff.has_permission('exports.generate') %}<p><a href="{{ request.url_for('export_file', report='register-csv') }}{{ scope }}">Download register CSV</a></p>{% endif %}
+<section aria-labelledby="monthly-heading">
+  <h2 id="monthly-heading">Monthly totals</h2>
+  {% if months %}
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Invoice month</th><th scope="col">Invoices</th>
+      {% for label in amounts.values() %}<th scope="col">{{ label }} (INR)</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+      {% for group in months %}
+      <tr><th scope="row">{{ group.month }}</th><td>{{ group.count }}</td>
+        {% for key in amounts %}<td>₹{{ "{:,.2f}".format(group.totals[key]) }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row">Total</th><td>{{ register.count }}</td>
+      {% for key in amounts %}<td>₹{{ "{:,.2f}".format(register.totals[key]) }}</td>{% endfor %}
+    </tr></tfoot>
+  </table></div>
+  {% else %}
+  <p>No approved invoices match the selected period.</p>
+  {% endif %}
+</section>
+{% if register.rows %}
+<section aria-labelledby="purchase-heading">
+  <h2 id="purchase-heading">Approved purchases</h2>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Invoice date</th><th scope="col">Invoice</th><th scope="col">Supplier GSTIN</th>
+      {% for label in amounts.values() %}<th scope="col">{{ label }} (INR)</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+      {% for invoice in register.rows %}
+      <tr><td>{{ invoice.invoice_date }}</td><th scope="row"><a href="{{ request.url_for('review_invoice', document_id=invoice.document_id) }}">{{ invoice.invoice_number }}</a></th>
+        <td>{{ invoice.supplier_gstin }}</td>
+        {% for key in amounts %}<td>{{ invoice[key] }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% if suppliers %}
+<section aria-labelledby="supplier-heading">
+  <h2 id="supplier-heading">Supplier analytics</h2>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Supplier GSTIN</th><th scope="col">Invoices</th>
+      {% for label in amounts.values() %}<th scope="col">{{ label }} (INR)</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+      {% for sup in suppliers %}
+      <tr><th scope="row">{{ sup.supplier_gstin }}</th><td>{{ sup.count }}</td>
+        {% for key in amounts %}<td>{{ "{:,.2f}".format(sup.totals[key]) }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

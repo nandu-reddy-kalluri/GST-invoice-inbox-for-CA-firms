@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}My profile | GST Invoice Inbox{% endblock %}
+{% block content %}
+<h1>Account &amp; password</h1>
+<p class="muted">Manage your staff profile and password.</p>
+{% if force %}<p class="warn" role="alert">Your administrator requires you to set a new password before continuing.</p>{% endif %}
+{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+{% if message %}<p class="pass" role="status">{{ message }}</p>{% endif %}
+
+<section aria-labelledby="profile-summary">
+  <h2 id="profile-summary">Staff details</h2>
+  <dl>
+    <div><dt>Username</dt><dd>{{ staff.username }}</dd></div>
+    <div><dt>Role</dt><dd>{{ role_label }}</dd></div>
+    <div><dt>Full name</dt><dd>{{ staff.full_name or '—' }}</dd></div>
+    <div><dt>Email</dt><dd>{{ staff.email or '—' }}</dd></div>
+    <div><dt>Assigned clients</dt><dd>{{ clients | join(', ') if clients else '—' }}</dd></div>
+  </dl>
+</section>
+
+<section aria-labelledby="pw-heading">
+  <h2 id="pw-heading">Change password</h2>
+  <form action="{{ request.url_for('change_own_password') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+    <label>Current password
+      <input type="password" name="current_password" autocomplete="current-password" required>
+    </label>
+    <label>New password (12–256 characters)
+      <input type="password" name="new_password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    </label>
+    <label>Confirm new password
+      <input type="password" name="confirm_password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    </label>
+    <button type="submit">Update password</button>
+  </form>
+</section>
+{% endblock %}
